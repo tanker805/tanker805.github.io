@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131a19">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./study-preview.webmanifest">
+<title>我的学习台账</title>
+<style>
+:root{color-scheme:dark;--bg:#131a19;--panel:#1c2724;--text:#eef5ef;--muted:#a1b5ac;--green:#a8efbf;--stroke:#374942;--clay:#ffba92}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,sans-serif}button,input,select,textarea{font:inherit}button,a,input,select,textarea{min-height:44px}button,a{touch-action:manipulation}button{cursor:pointer}a{color:var(--green)}[hidden]{display:none!important}
+.shell{width:min(100% - 32px,710px);margin:auto;padding:max(22px,env(safe-area-inset-top)) 0 calc(96px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--stroke);padding-bottom:18px;gap:10px}header strong{font-weight:700}header small{color:var(--muted);text-align:right;font-size:13px}h1{font-size:clamp(29px,7vw,42px);margin:24px 0 8px;line-height:1.15;letter-spacing:-.04em}h2{font-size:20px;margin:0 0 12px}p{margin:0 0 13px}.muted,small{color:var(--muted)}.section{margin-top:24px}
+.hero{margin-top:21px;padding:22px;background:var(--panel);border:1px solid var(--stroke);border-radius:20px}.hero-line{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}
+.clock{font:650 clamp(43px,10vw,72px)/1.1 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums;color:var(--green);margin:10px 0 16px}.counter{color:var(--green);white-space:nowrap}.counter b{font-size:30px;margin-right:.2em}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form{display:grid;gap:12px}.form label{display:grid;gap:5px;color:var(--muted);font-size:14px}.fields{display:grid;gap:12px}
+button,.btn{border:1px solid var(--stroke);border-radius:10px;padding:9px 13px;background:#263530;color:var(--text);text-align:center;text-decoration:none;font-weight:600}.btn{display:inline-flex;align-items:center;justify-content:center}.primary{background:var(--green);color:#14291b;border-color:transparent}button:disabled{opacity:.55;cursor:default}.subtle{background:transparent}input,select,textarea{border:1px solid var(--stroke);border-radius:9px;background:#121b19;color:var(--text);padding:8px 10px;width:100%;min-width:0;font-size:16px}textarea{min-height:72px;resize:vertical}input[type=date]{min-width:0;max-width:100%;display:block}input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.list{display:grid;gap:8px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--stroke);min-width:0}.item strong{overflow-wrap:anywhere}.item button{flex-shrink:0}.item small{display:block}.badge{color:var(--clay)}.empty{color:var(--muted);padding:10px 0}.inline-link{display:inline-flex;align-items:center}.nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#19231f;border-top:1px solid var(--stroke);padding:7px 8px max(8px,env(safe-area-inset-bottom));z-index:2}.nav button{width:min(25%,175px);border:0;background:transparent;color:var(--muted);font-size:14px}.nav button[aria-current=page]{background:#304337;color:var(--green)}
+.photo{min-width:0;border-bottom:1px solid var(--stroke);padding:8px 0 12px}.photo img,.question-image{display:block;width:min(100%,440px);max-height:420px;object-fit:contain;object-position:left center;margin:8px 0;border-radius:8px}.photo .btn{cursor:pointer}.photo small{display:block}.hint{font-size:14px;color:var(--muted);margin:8px 0}.notice{margin-top:10px;color:var(--clay)}.reading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.result{color:var(--green);font-weight:650}.answer{padding:14px;background:var(--panel);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}details summary{cursor:pointer;min-height:44px;padding:10px 0}.back{margin-top:17px}.wrap-text{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:620px){.fields{grid-template-columns:1fr 1fr}.hero{padding:28px}}@media(max-width:365px){.shell{width:calc(100% - 24px)}.hero{padding:16px}.two{gap:8px}}
+</style>
+</head>
+<body>
+<div class="shell">
+ <header><strong>我的学习台账</strong><small>仅保存在当前浏览器</small></header>
+ <p class="notice" id="notice" role="status" hidden></p>
+ <main id="main"></main>
+</div>
+<nav class="nav" aria-label="学习导航">
+ <button data-page="home" aria-current="page">首页</button><button data-page="capture">拍题</button><button data-page="review">复习</button><button data-page="records">记录</button>
+</nav>
+<script>
+(() => {
+  const subjects = ['高数','英语','政治','计算机综合'];
+  const photoTypes = [['question','题目'],['work','草稿'],['reference','参考答案']];
+  const storageKey = 'zt-study-preview-v1';
+  const main = document.querySelector('#main');
+  const notice = document.querySelector('#notice');
+  const initial = {timer:null, entries:[]};
+  let state = initial, questions = [], page = 'home', current = null, editId = null;
+  let draftPhotos = {}, imageURLs = [], photoPending = 0;
+  let database;
+  try { const saved = JSON.parse(localStorage.getItem(storageKey)); if (Array.isArray(saved?.entries)) state = saved; }
+  catch { report('浏览器中的学习记录暂时无法读取。'); }
+
+  function report(message = '') {
+    notice.hidden = !message;
+    notice.textContent = message;
+  }
+  function persist(next) {
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    state = next;
+  }
+  function day(timestamp = Date.now()) {
+    const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(timestamp);
+    return ['year','month','day'].map(key=>parts.find(part=>part.type===key).value).join('-');
+  }
+  function addDays(date, count) {
+    const instant = new Date(date + 'T12:00:00Z');
+    instant.setUTCDate(instant.getUTCDate()+count);
+    return instant.toISOString().slice(0,10);
+  }
+  function weekStart(date) {
+    const weekday = new Date(date+'T12:00:00Z').getUTCDay();
+    return addDays(date,-((weekday+6)%7));
+  }
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+  const options = (items,selected) => items.map(item=>'<option'+(item===selected?' selected':'')+'>'+escape(item)+'</option>').join('');
+  const id = () => crypto.randomUUID();
+  const elapsed = timer => timer ? timer.spent+(timer.startedAt===null?0:Math.max(0,Date.now()-timer.startedAt)) : 0;
+  const duration = seconds => [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const summary = seconds => seconds<60 ? seconds+' 秒' : (Math.floor(seconds/3600)?Math.floor(seconds/3600)+' 小时 ':'')+Math.floor(seconds/60)%60+' 分钟';
+  const readingScore = values => (values[0]*0.75+values[1]*1.5+values[2]*3).toFixed(2);
+  const due = () => questions.filter(q=>q.due<=day()).sort((a,b)=>a.due.localeCompare(b.due));
+  const getQuestion = key => questions.find(q=>q.id===key);
+  const button = (action,label,classes='',key='')=> '<button type="button" class="'+classes+'" data-action="'+action+'" data-id="'+escape(key)+'">'+label+'</button>';
+
+  function openDatabase() {
+    return new Promise((resolve,reject)=>{
+      const request=indexedDB.open('zt-study-preview',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('questions',{keyPath:'id'});
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+  }
+  function query(mode, run) {
+    return new Promise((resolve,reject)=>{
+      if(!database){reject(new Error('本地错题存储不可用'));return}
+      const tx=database.transaction('questions',mode);
+      const request=run(tx.objectStore('questions'));
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onabort=tx.onerror=()=>reject(tx.error||request.error);
+    });
+  }
+  async function saveQuestion(q) {
+    await query('readwrite',store=>store.put(q));
+    questions=[q,...questions.filter(item=>item.id!==q.id)];
+  }
+  function imageURL(blob) {
+    const url=URL.createObjectURL(blob);
+    imageURLs.push(url);
+    return url;
+  }
+  function show(next) {
+    page=next;
+    render();
+    window.scrollTo(0,0);
+  }
+  function timerUpdate() {
+    const face=document.querySelector('#clock');
+    if(face) face.textContent=duration(Math.floor(elapsed(state.timer)/1000));
+  }
+  function cards(items,empty) {
+    if(!items.length)return '<p class="empty">'+empty+'</p>';
+    return '<div class="list">'+items.map(q=>'<div class="item"><div><strong>'+escape(q.topic)+'</strong><small>'+escape(q.subject)+' · '+(q.due<day()?'<span class="badge">逾期</span>':q.due===day()?'今天到期':escape(q.due))+'</small></div>'+button('open-review','重做','subtle',q.id)+'</div>').join('')+'</div>';
+  }
+  function home() {
+    const timer=state.timer, today=day();
+    const logged=state.entries.filter(e=>e.date===today).reduce((sum,e)=>sum+e.seconds,0);
+    const total=logged+(timer?.date===today?Math.floor(elapsed(timer)/1000):0);
+    const queue=due(), overdue=queue.filter(q=>q.due<today).length;
+    return '<h1>今天的学习</h1><p class="muted">'+today+' · '+(queue.length-overdue)+' 道今日到期 · '+overdue+' 道逾期</p>'+
+      '<div class="two">'+button('new-question','拍题记错题','btn')+'<a class="btn" href="https://tanker805.github.io/english.html">背单词</a></div>'+
+      '<section class="hero"><div class="hero-line"><h2>学习计时</h2><span class="counter">今日 <span id="today-total">'+summary(total)+'</span></span></div>'+
+      '<p>'+ (timer?escape(timer.subject)+(timer.startedAt===null?' · 已暂停':' · 计时中'):'选择科目后开始')+'</p>'+
+      '<div class="clock" id="clock">00:00:00</div>'+
+      (timer ? '<p class="muted wrap-text">'+escape(timer.task)+'</p><div class="row">'+button(timer.startedAt===null?'resume':'pause',timer.startedAt===null?'继续':'暂停','subtle')+button('finish','结束并保存','primary')+'</div>' :
+      '<form id="timer-form" class="form"><div class="fields"><label>科目<select name="subject">'+options(subjects)+'</select></label><label>任务<input name="task" maxlength="100" placeholder="例如：极限与连续"></label></div><button class="primary">开始计时</button></form>')+'</section>'+
+      '<section class="section"><div class="hero-line"><h2>待复习</h2><span class="muted">'+(queue.length-overdue)+' 今日 · '+overdue+' 逾期</span></div>'+cards(queue.slice(0,4),'今天还没有到期的错题。')+'</section>';
+  }
+  function photosForm() {
+    return photoTypes.map(([key,label])=>'<div class="photo"><strong>'+label+'</strong><div id="preview-'+key+'">'+photoMarkup(key)+'</div><div class="row"><label class="btn" for="camera-'+key+'">拍照</label><input id="camera-'+key+'" type="file" accept="image/*" capture="environment" data-photo="'+key+'"><label class="btn subtle" for="gallery-'+key+'">从相册选择</label><input id="gallery-'+key+'" type="file" accept="image/*" data-photo="'+key+'"></div></div>').join('');
+  }
+  function photoMarkup(key) {
+    const blob=draftPhotos[key];
+    return blob?'<img alt="待保存的图片" src="'+imageURL(blob)+'">'+button('remove-photo','移除照片','subtle',key):'<small>可添加照片</small>';
+  }
+  function capture() {
+    const q=getQuestion(editId);
+    return '<h1>'+(q?'编辑错题':'拍题记错题')+'</h1><p class="muted">可拍题目和草稿，也可先记录文字。</p><form id="question-form" class="form">'+photosForm()+
+      '<div class="fields"><label>科目<select name="subject">'+options(subjects,q?.subject)+'</select></label><label>考点或题目标题<input name="topic" maxlength="120" value="'+escape(q?.topic)+'" placeholder="例如：四级阅读第 47 题" required></label></div>'+
+      '<label>我的答案或草稿说明<textarea name="mine">'+escape(q?.mine)+'</textarea></label><label>正确答案<textarea name="answer">'+escape(q?.answer)+'</textarea></label>'+
+      '<label>错因<input name="reason" maxlength="150" value="'+escape(q?.reason)+'" placeholder="例如：没读懂题干里的词组"></label>'+
+      '<label>下次复做日期<input type="date" name="due" value="'+escape(q?.due||addDays(day(),1))+'" required></label><button class="primary" id="save-question">保存错题</button></form>';
+  }
+  function picture(q,key,label) {
+    return q.photos?.[key]?'<img class="question-image" alt="'+label+'" src="'+imageURL(q.photos[key])+'">':'';
+  }
+  function review() {
+    const q=getQuestion(current);
+    if(!q) return '<h1>错题复习</h1><section class="section"><h2>今日到期和逾期</h2>'+cards(due(),'今天没有待复做的题。')+'</section><section class="section"><h2>全部错题</h2>'+cards(questions,'还没有保存错题。')+'</section>';
+    return '<div class="back">'+button('close-review','返回错题列表','subtle')+'</div><h1 class="wrap-text">'+escape(q.topic)+'</h1><p class="muted">'+escape(q.subject)+' · 下次复做 '+escape(q.due)+'</p>'+
+      picture(q,'question','题目照片')+'<label for="attempt">本次复做思路</label><textarea id="attempt" placeholder="也可先在纸上写"></textarea>'+
+      '<details><summary>查看原草稿和答案</summary><div class="answer">'+escape(q.answer||'尚未填写文字答案')+'</div>'+picture(q,'reference','参考答案照片')+
+      '<p class="wrap-text">原作答：'+escape(q.mine||'暂无')+'</p>'+picture(q,'work','原草稿照片')+'<p class="wrap-text">原错因：'+escape(q.reason||'暂无')+'</p></details>'+
+      '<div class="row">'+button('wrong','没做对','subtle',q.id)+button('correct','做对了','primary',q.id)+'</div>'+
+      '<div class="section">'+button('edit','编辑错题或日期','subtle',q.id)+'<p class="hint">AI 分析待接入，当前可记录并手动订正。</p></div>';
+  }
+  function records() {
+    const start=weekStart(day()), end=addDays(start,7);
+    const weekly=state.entries.filter(e=>e.date>=start&&e.date<end);
+    const attempts=questions.flatMap(q=>(q.attempts||[]).filter(a=>a.date>=start&&a.date<end));
+    const reasons={};
+    for(const q of questions) if(q.reason&&((q.created>=start&&q.created<end)||(q.attempts||[]).some(a=>a.date>=start&&a.date<end))) {
+      if(!Object.hasOwn(reasons,q.reason))Object.defineProperty(reasons,q.reason,{value:0,writable:true,enumerable:true});
+      reasons[q.reason]++;
+    }
+    const top=Object.entries(reasons).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    return '<h1>学习记录</h1><section class="hero"><h2>本周复盘</h2><p class="muted">'+start+' 至 '+addDays(end,-1)+'</p>'+
+      subjects.map(s=>'<div class="item"><span>'+s+'</span><strong>'+summary(weekly.filter(e=>e.subject===s).reduce((sum,e)=>sum+e.seconds,0))+'</strong></div>').join('')+
+      '<p class="section">复做正确率 '+(attempts.length?Math.round(attempts.filter(a=>a.correct).length/attempts.length*100)+'%（'+attempts.length+' 次复做）':'暂无复做')+'</p>'+
+      '<p class="wrap-text">常见错因 '+(top.length?top.map(([reason,count])=>escape(reason)+'（'+count+'）').join('、'):'暂无记录')+'</p></section>'+
+      '<section class="section"><h2>补录学习</h2><form id="manual-form" class="form"><div class="fields"><label>科目<select name="subject">'+options(subjects)+'</select></label><label>日期<input type="date" name="date" value="'+day()+'" required></label><label>时长（分钟）<input type="number" name="minutes" min="1" max="1440" step="1" required></label><label>任务<input name="task" maxlength="100" placeholder="例如：四级真题阅读"></label></div>'+
+      '<label><span>可选，记录四级阅读正确题数</span></label><div class="reading">'+['A','B','C'].map(letter=>'<label>'+letter+'（0–10）<input type="number" name="'+letter+'" min="0" max="10" step="1" inputmode="numeric"></label>').join('')+'</div>'+
+      '<output id="reading-score" class="result"></output><button class="primary">保存记录</button></form></section>'+
+      '<section class="section"><h2>最近记录</h2>'+(state.entries.length?[...state.entries].sort((a,b)=>b.date.localeCompare(a.date)||b.saved-a.saved).map(e=>'<div class="item"><div><strong>'+escape(e.subject)+' · '+escape(e.task||'学习')+'</strong><small>'+escape(e.date)+(e.reading?' · 阅读 '+readingScore(e.reading)+' / 52.5':'')+'</small></div><span>'+summary(e.seconds)+'</span></div>').join(''):'<p class="empty">还没有学习记录。</p>')+'</section>';
+  }
+  function render() {
+    imageURLs.forEach(url=>URL.revokeObjectURL(url));
+    imageURLs=[];
+    main.innerHTML=({home,capture,review,records})[page]();
+    document.querySelectorAll('[data-page]').forEach(item=>item.getAttribute('data-page')===page ? item.setAttribute('aria-current','page') : item.removeAttribute('aria-current'));
+    timerUpdate();
+  }
+  function navigate(next) {
+    if(next==='capture'&&page!=='capture'){editId=null;draftPhotos={}}
+    if(next==='review')current=null;
+    show(next);
+  }
+  function readings(form) {
+    const values=['A','B','C'].map(key=>form.elements[key].value);
+    if(values.every(v=>v===''))return null;
+    if(values.some(v=>v===''))throw new Error('请把 A、B、C 三项都填完。');
+    return values.map(Number);
+  }
+  function addEntry(entry, timer=state.timer) {
+    persist({timer,entries:[{...entry,id:id(),saved:Date.now()},...state.entries]});
+  }
+  document.addEventListener('input',event=>{
+    const form=event.target.form;
+    if(form?.id!=='manual-form')return;
+    try{
+      const values=readings(form);
+      document.querySelector('#reading-score').textContent=values&&form.checkValidity()?readingScore(values)+' / 52.5 分（整卷 150 分）':
+        values&&values.every(n=>n>=0&&n<=10&&Number.isInteger(n))?readingScore(values)+' / 52.5 分（整卷 150 分）':'';
+    }catch{document.querySelector('#reading-score').textContent=''}
+  });
+  document.addEventListener('change',async event=>{
+    const input=event.target, key=input.dataset.photo, file=input.files?.[0];
+    if(!key||!file)return;
+    if(file.size>18*1024*1024){report('这张照片超过 18 MB，请选一张较小的图片。');input.value='';return}
+    const target=document.getElementById('preview-'+key);
+    photoPending++;
+    const save=document.querySelector('#save-question');
+    if(save)save.disabled=true;
+    try {
+      const url=URL.createObjectURL(file), probe=new Image();
+      try {
+        await new Promise((resolve,reject)=>{probe.onload=resolve;probe.onerror=reject;probe.src=url});
+        if(!target?.isConnected)return;
+        const scale=Math.min(1,1800/Math.max(probe.naturalWidth,probe.naturalHeight)), canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(probe.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(probe.naturalHeight*scale));
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(probe,0,0,canvas.width,canvas.height);
+        const compressed=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));
+        if(!target.isConnected)return;
+        draftPhotos[key]=compressed||file;
+        target.innerHTML=photoMarkup(key);
+        report();
+      } finally {URL.revokeObjectURL(url)}
+    }catch{report('这张照片无法预览，请拍一张新照片，或从相册选择 JPEG、PNG 或截图。')}
+    finally{input.value='';photoPending--;const next=document.querySelector('#save-question');if(next)next.disabled=photoPending>0}
+  });
+  document.addEventListener('submit',async event=>{
+    const form=event.target;
+    if(!['timer-form','manual-form','question-form'].includes(form.id))return;
+    event.preventDefault();
+    const fields=Object.fromEntries(new FormData(form));
+    try{
+      if(form.id==='timer-form'){
+        if(state.timer)return;
+        persist({...state,timer:{subject:fields.subject,task:fields.task.trim(),spent:0,startedAt:Date.now(),date:day()}});render();report();
+      }else if(form.id==='manual-form'){
+        const reading=readings(form);
+        if(reading&&fields.subject!=='英语')throw new Error('记录四级阅读得分时，请选择英语。');
+        addEntry({subject:fields.subject,task:fields.task.trim(),date:fields.date,seconds:Number(fields.minutes)*60,reading});
+        render();report('学习记录已保存。');
+      }else{
+        if(photoPending||form.dataset.saving)return;
+        if(!fields.topic.trim())throw new Error('请填写考点或题目标题。');
+        form.dataset.saving='yes';
+        form.querySelector('button[type=submit],#save-question').disabled=true;
+        const old=getQuestion(editId);
+        const question={id:old?.id||id(),created:old?.created||day(),step:old?.step||0,attempts:old?.attempts||[],subject:fields.subject,topic:fields.topic.trim(),mine:fields.mine.trim(),answer:fields.answer.trim(),reason:fields.reason.trim(),due:fields.due,photos:{...draftPhotos}};
+        await saveQuestion(question);
+        editId=null;draftPhotos={};current=null;show('review');report('错题已保存。');
+      }
+    }catch(error){
+      report(error?.message||'保存失败，请重新打开网页后再试。');
+      delete form.dataset.saving;
+      const save=form.querySelector('#save-question');if(save)save.disabled=false;
+    }
+  });
+  document.addEventListener('click',async event=>{
+    const el=event.target.closest('button[data-page],button[data-action]');
+    if(!el)return;
+    const {page:next,action,id:key}=el.dataset, timer=state.timer;
+    report();
+    try{
+      if(next){navigate(next);return}
+      if(action==='new-question'){navigate('capture');return}
+      if(action==='open-review'){current=key;show('review');return}
+      if(action==='close-review'){current=null;show('review');return}
+      if(action==='edit'){const q=getQuestion(key);if(q){editId=key;draftPhotos={...q.photos};show('capture')}return}
+      if(action==='remove-photo'){delete draftPhotos[key];document.getElementById('preview-'+key).innerHTML=photoMarkup(key);return}
+      if(action==='pause'&&timer){persist({...state,timer:{...timer,spent:elapsed(timer),startedAt:null}});render();return}
+      if(action==='resume'&&timer){persist({...state,timer:{...timer,startedAt:Date.now()}});render();return}
+      if(action==='finish'&&timer){
+        addEntry({date:timer.date,subject:timer.subject,task:timer.task,seconds:Math.floor(elapsed(timer)/1000)},null);
+        render();report('计时记录已保存。');return;
+      }
+      if(action==='correct'||action==='wrong'){
+        const q=getQuestion(key);if(!q)return;
+        const peers=main.querySelectorAll('[data-action="correct"],[data-action="wrong"]');
+        if([...peers].some(b=>b.disabled))return;
+        peers.forEach(b=>b.disabled=true);
+        const correct=action==='correct', step=correct?Math.min(q.step+1,2):0;
+        const attempt={date:day(),correct,note:document.querySelector('#attempt').value.trim()};
+        try{
+          await saveQuestion({...q,step,due:addDays(day(),[1,3,7][step]),attempts:[...q.attempts,attempt]});
+          current=null;show('review');report('复做已记录，下次 '+addDays(day(),[1,3,7][step])+'。');
+        }finally{peers.forEach(b=>b.disabled=false)}
+      }
+    }catch(error){report(error?.message||'操作暂未完成。')}
+  });
+  function tick(){
+    timerUpdate();
+    const total=document.querySelector('#today-total');
+    if(total&&state.timer){
+      const today=day(), logged=state.entries.filter(e=>e.date===today).reduce((sum,e)=>sum+e.seconds,0);
+      total.textContent=summary(logged+(state.timer.date===today?Math.floor(elapsed(state.timer)/1000):0));
+    }
+  }
+  setInterval(tick,500);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+  render();
+  openDatabase().then(async db=>{
+    database=db;
+    questions=await query('readonly',store=>store.getAll());
+    if(page==='home'||page==='review')render();
+  }).catch(()=>report('此浏览器暂时无法打开本地错题存储。'));
+})();
+</script>
+</body>
+</html>
+
