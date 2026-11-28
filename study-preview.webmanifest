@@ -1,0 +1,12 @@
+{
+  "id": "./study-preview.html",
+  "name": "我的学习台账",
+  "short_name": "学习台账",
+  "lang": "zh-CN",
+  "start_url": "./study-preview.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#131a19",
+  "theme_color": "#131a19"
+}
+
